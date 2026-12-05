@@ -1,0 +1,296 @@
+<!doctype html><html lang="cs"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Slovíčka">
+<link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.webmanifest">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}body{margin:0}[hidden]{display:none!important}</style>
+<title>Moje slovíčka</title>
+<style>
+/* layout: single phone column, header, one screen at a time, bottom tab bar */
+:root{--bg:#f3f5f1;--card:#ffffff;--fg:#1e2320;--muted:#5d675f;--line:#d9dfd6;--accent:#a8246f;--on-accent:#ffffff;--soft:#f6e3ee;--good:#1f7a4d;--bad:#b3372b;--mark:#ffe66b;
+--display:"Bricolage Grotesque",system-ui,sans-serif;--body:"Figtree",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141815;--card:#1e2420;--fg:#edf1ec;--muted:#a3ada5;--line:#333c35;--accent:#ee7cba;--on-accent:#2a0a1c;--soft:#3a2231;--good:#6fd3a0;--bad:#ff9a8d;--mark:#6b5c10;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141815;--card:#1e2420;--fg:#edf1ec;--muted:#a3ada5;--line:#333c35;--accent:#ee7cba;--on-accent:#2a0a1c;--soft:#3a2231;--good:#6fd3a0;--bad:#ff9a8d;--mark:#6b5c10;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.45 var(--body)}
+.wrap{max-width:520px;margin:0 auto;padding-block:18px 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font:800 2rem/1.05 var(--display);margin:0 0 4px}
+h1 span{background:linear-gradient(transparent 62%,var(--mark) 62%)}
+h2{font:700 1.2rem var(--display);margin:22px 0 8px}
+p{margin:6px 0}.muted{color:var(--muted);font-size:.9rem}
+.stack{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+a.btn{display:block}
+button,.btn{font:600 1rem var(--body);min-height:48px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer;text-align:center}
+.primary,a.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.small{min-height:40px;padding:6px 12px;font-size:.9rem}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input,textarea,select{font:16px var(--body);width:100%;min-width:0;padding:11px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px;gap:6px}
+.pair button{padding:0;min-height:40px}
+.word{font:800 2rem/1.15 var(--display);text-align:center;overflow-wrap:anywhere}
+.flash{min-height:210px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;text-align:center}
+.ok{color:var(--good);font-weight:600}.no{color:var(--bad);font-weight:600}
+.opt.ok{border-color:var(--good);border-width:2px}.opt.no{border-color:var(--bad);border-width:2px}
+.bar{height:8px;background:var(--soft);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;gap:6px;padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));justify-content:center}
+nav button{flex:1;max-width:170px;border:0;padding:8px 4px}
+nav button[aria-current="page"]{background:var(--soft);color:var(--accent)}
+.note{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:.92rem}
+</style>
+</head><body>
+<div class="wrap">
+  <h1><span>Moje slovíčka</span></h1>
+  <p class="muted">Angličtina k maturitě</p>
+  <p class="note" id="status">Načítám tvoje slovíčka…</p>
+  <main id="app"></main>
+</div>
+<nav>
+  <button id="t-home">Procvičit</button>
+  <button id="t-add">Přidat</button>
+  <button id="t-stats">Problémová</button>
+</nav>
+<script>
+const $=id=>document.getElementById(id);
+function h(tag,props,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props||{})){if(k.startsWith('on'))e[k]=v;else if(k in e&&k!=='list')e[k]=v;else e.setAttribute(k,v)}for(const c of kids.flat())if(c!=null&&c!==false)e.append(c);return e}
+const btn=(text,fn,cls='')=>h('button',{type:'button',className:cls,onclick:fn},text);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const MAX=200,OFFLINE=true,ONLINE_URL='https://claude.ai/artifact/5qqEtknAc1xV5AjNHXSDuv';
+let lessons={},col=null,sample=null,imgCaps=null,ready=false,view='home',session=null,mode='cards',dir='cz';
+let draft={name:'',rows:[],msg:'',busy:false},open=null,confirmDel=null;
+
+function status(t){$('status').textContent=t;$('status').hidden=!t}
+const dirty=new Set(),writing=new Set();
+function save(id){if(!col){try{localStorage.setItem('slovicka',JSON.stringify(lessons));status('')}catch(e){status('Uložení se nepodařilo. V telefonu možná chybí místo.')}return}dirty.add(id);flush(id)}
+async function flush(id){
+  if(writing.has(id))return;writing.add(id);
+  try{while(dirty.has(id)){dirty.delete(id);const l=lessons[id];
+    if(l)await col.doc(id).set({name:l.name,created:l.created,words:l.words});else await col.doc(id).delete()}
+    status('')}
+  catch(e){dirty.add(id);status('Poslední změnu se nepodařilo uložit. Zkontroluj připojení; zkusím to znovu při další změně.')}
+  writing.delete(id)
+}
+const all=()=>Object.entries(lessons).flatMap(([l,v])=>v.words.map(w=>({l,w})));
+const isProblem=w=>w.bad>0&&w.streak<3;
+const score=w=>(w.bad+1)/(w.ok+w.bad+2)-w.streak*.1;
+
+function go(v){view=v;session=null;confirmDel=null;render();scrollTo(0,0)}
+$('t-home').onclick=()=>go('home');$('t-add').onclick=()=>go('add');$('t-stats').onclick=()=>go('stats');
+
+function render(){
+  for(const v of['home','add','stats'])$('t-'+v).setAttribute('aria-current',view===v?'page':'false');
+  const a=$('app');a.replaceChildren();
+  if(!ready)return;
+  a.append(session?practiceView():view==='add'?addView():view==='stats'?statsView():homeView());
+  if(view==='home'&&!session)a.append(switchBox());
+}
+
+function seg(options,cur,set){return h('div',{className:'row'},options.map(([k,t])=>btn(t,()=>{set(k);render()},'small grow'+(cur===k?' primary':''))))}
+function homeView(){
+  const words=all(),probs=words.filter(x=>isProblem(x.w));
+  if(!words.length)return h('div',{className:'card stack'},h('h2',{style:'margin:0'},'Zatím tu nic není'),h('p',{},'Vyfoť stránku se slovíčky z učebnice, zkontroluj, co se přečetlo, a ulož. Pak je tady budeš procvičovat.'),btn('Přidat první slovíčka',()=>go('add'),'primary'));
+  return h('div',{className:'stack'},
+    h('h2',{},'Způsob procvičování'),
+    seg([['cards','Kartičky'],['choice','Výběr'],['type','Psaní']],mode,v=>mode=v),
+    seg([['cz','Česky → anglicky'],['en','Anglicky → česky']],dir,v=>dir=v),
+    btn('Procvičit všechna slova ('+words.length+')',()=>start(words),'primary'),
+    probs.length?btn('Procvičit problémová ('+probs.length+')',()=>start(probs)):null,
+    h('h2',{},'Lekce'),
+    Object.entries(lessons).sort((a,b)=>a[1].created-b[1].created).map(([id,l])=>lessonCard(id,l)));
+}
+function lessonCard(id,l){
+  const known=l.words.filter(w=>w.streak>=3).length;
+  const c=h('div',{className:'card stack'},
+    h('div',{className:'row'},h('div',{className:'grow'},h('strong',{},l.name),h('div',{className:'muted'},'Slov: '+l.words.length+', naučených: '+known)),
+      btn('Spustit',()=>start(l.words.map(w=>({l:id,w}))),'small primary')),
+    h('div',{className:'bar'},h('i',{style:'width:'+(l.words.length?100*known/l.words.length:0)+'%'})),
+    btn(open===id?'Zavřít':'Upravit lekci',()=>{open=open===id?null:id;confirmDel=null;render()},'small'));
+  if(open===id)c.append(
+    ...l.words.map(w=>h('div',{className:'row'},h('div',{className:'grow'},h('strong',{},w.en),' – '+w.cz),
+      btn('Smazat',()=>{l.words=l.words.filter(x=>x.id!==w.id);save(id);render()},'small'))),
+    btn('Zkopírovat všechna slova',e=>copyWords(l,e.target),'small'),
+    btn('Přidat slova do této lekce',()=>{draft={name:l.name,rows:[],msg:'',busy:false};go('add')},'small'),
+    btn(confirmDel===id?'Opravdu smazat celou lekci?':'Smazat lekci',()=>{if(confirmDel!==id){confirmDel=id}else{delete lessons[id];save(id)}render()},'small no'));
+  return c;
+}
+
+function copyWords(l,b){
+  const t=l.words.map(w=>w.en+'\t'+w.cz).join('\n');
+  const fallback=()=>{const a=h('textarea',{rows:8,value:t,readOnly:true,'aria-label':'slova ke zkopírování'});b.after(a);a.focus();a.select();b.textContent='Označený text zkopíruj ručně'};
+  try{navigator.clipboard.writeText(t).then(()=>b.textContent='Zkopírováno: '+l.words.length+' slov',fallback)}catch(e){fallback()}
+}
+function fillTilde(rows){
+  let head='';
+  for(const r of rows){
+    if(/[~∼～〜˜]/.test(r.en)){if(head)r.en=r.en.replace(/[~∼～〜˜]+/g,' '+head+' ').replace(/\s+/g,' ').trim()}
+    else{const x=r.en.replace(/\([^)]*\)|\[[^\]]*\]/g,'').replace(/(^|\s)\/[^/]+\/(?=\s|$)/g,' ').replace(/^\s*to\s+/i,'').replace(/\s+/g,' ').trim();if(x)head=x}
+  }
+}
+let importText='',importMsg='';
+function switchBox(){
+  const box=h('div',{className:'stack'},h('h2',{},OFFLINE?'Přepnout na online verzi':'Přepnout na offline verzi'));
+  if(OFFLINE)box.append(h('a',{className:'btn primary',href:ONLINE_URL,target:'_blank',rel:'noopener',style:'text-decoration:none'},'Otevřít online verzi'),h('p',{className:'muted'},'Online verze potřebuje internet a přihlášení do Claude. Umí číst slovíčka z fotky.'));
+  else{
+    let url='';try{url=localStorage.getItem('offlineUrl')||''}catch(e){}
+    const inp=h('input',{id:'offurl',type:'url',placeholder:'https://….netlify.app',value:url,autocapitalize:'off'});
+    if(url.startsWith('https://'))box.append(h('a',{className:'btn primary',href:url,target:'_blank',rel:'noopener',style:'text-decoration:none'},'Otevřít offline verzi'));
+    box.append(h('p',{className:'muted'},'Adresa tvé offline verze:'),inp,btn('Uložit adresu',()=>{let v=inp.value.trim();if(v&&!/^https?:\/\//i.test(v))v='https://'+v;v=v.replace(/^http:/i,'https:');try{localStorage.setItem('offlineUrl',v)}catch(e){}render()},'small'));
+  }
+  const area=h('textarea',{id:'import',rows:3,placeholder:'Sem vlož zkopírovaná data z druhé verze',value:importText,oninput:e=>importText=e.target.value});
+  box.append(h('h2',{},'Přenos slovíček a pokroku'),h('p',{className:'muted'},'Verze se nesynchronizují samy. Tady zkopíruj data, otevři druhou verzi, vlož je a nahraj.'),
+    btn('1. Zkopírovat data z této verze',e=>copyText(JSON.stringify({slovicka:1,lessons}),e.target,'Zkopírováno')),area,btn('2. Nahrát vložená data',importData));
+  if(importMsg)box.append(h('p',{className:'note',role:'status'},importMsg));
+  return box;
+}
+function importData(){
+  let data;try{data=JSON.parse(importText.trim());if(data.slovicka!==1||!data.lessons)throw 0}catch(e){importMsg='Tohle nejsou zkopírovaná data. V druhé verzi klepni na „Zkopírovat data“ a vlož je celá.';render();return}
+  const key=w=>norm(w.en)+'|'+norm(w.cz);
+  for(const[k,v]of Object.entries(data.lessons)){
+    const inc=clean(v);if(!/^[\w-]{1,100}$/.test(k))continue;
+    const id=lessons[k]?k:Object.keys(lessons).find(i=>lessons[i].name===inc.name)||k;
+    if(!lessons[id])lessons[id]=inc;
+    else for(const w of inc.words){const l=lessons[id],i=l.words.findIndex(x=>key(x)===key(w));if(i<0)l.words.push(w);else if(w.ok+w.bad>l.words[i].ok+l.words[i].bad)l.words[i]=w}
+    save(id);
+  }
+  importText='';importMsg='Data jsou nahraná.';render();
+}
+function copyText(t,b,done){
+  const fallback=()=>{const a=h('textarea',{rows:6,value:t,readOnly:true,'aria-label':'text ke zkopírování'});b.after(a);a.focus();a.select();b.textContent='Označený text zkopíruj ručně'};
+  try{navigator.clipboard.writeText(t).then(()=>b.textContent=done,fallback)}catch(e){fallback()}
+}
+function parseLines(t){return t.split('\n').map(s=>{const m=s.match(/^(.+?)\s*(?:\t|=|;|\s[-–—]\s)\s*(.+)$/);return m?{en:m[1].trim(),cz:m[2].trim()}:null}).filter(Boolean)}
+async function readPhotos(files){
+  if(!files.length)return;
+  const d=draft;d.busy=true;d.msg='Čtu fotku, může to trvat i minutu…';render();
+  try{
+    const list=[...files].slice(0,imgCaps.maxCount||1);
+    const out=await sample.json('The images are photos of pages with English vocabulary for a Czech learner. They may be rotated. Extract the vocabulary items that are visible. Reply with only a JSON array like [{"en":"to achieve","cz":"dosáhnout"}]. Use the Czech translation printed on the page; if there is none, translate it yourself into Czech according to context. Skip headings, exercise instructions, phonetic transcription and anything unreadable. A tilde (~) in an entry stands for the headword: the nearest entry above it that has no tilde. Write the full phrase with the tilde replaced, for example headword "pay" followed by "sick ~" gives "sick pay", and "~ rise" gives "pay rise". Include the headword as its own item, and keep the order of the page. Never invent words that are not on the page. If there is no vocabulary, reply [].',{images:list,cache:false});
+    const rows=(Array.isArray(out)?out:[]).filter(r=>r&&typeof r.en==='string'&&typeof r.cz==='string').map(r=>({en:r.en,cz:r.cz}));
+    d.rows.push(...rows);fillTilde(d.rows);
+    d.msg=rows.length?'Přečteno slov: '+rows.length+'. Zkontroluj je (hlavně překlady) a ulož.':'Na fotce nejsou čitelná žádná slovíčka. Zkus ostřejší fotku zblízka.';
+    if(files.length>list.length)d.msg+=' Najednou lze zpracovat jen fotek: '+list.length+'.';
+  }catch(e){
+    d.msg={not_granted:'Čtení fotek není povolené. Povol ho v nabídce oprávnění a otevři aplikaci znovu.',rate_limited:'Byl vyčerpán limit použití Claude. Zkus to později.',image_rejected:'Tuhle fotku nelze zpracovat. Zkus jinou.',session_expired:'Přihlas se znovu do Claude.'}[e&&e.code]||'Fotku se nepodařilo přečíst. Zkus to znovu.';
+  }
+  d.busy=false;if(view==='add'&&!session)render();
+}
+function addView(){
+  const d=draft,box=h('div',{className:'stack'});
+  const name=h('input',{id:'lname',placeholder:'např. Unit 3 – Jídlo',value:d.name,oninput:e=>d.name=e.target.value,list:'names'});
+  box.append(h('h2',{},'Název lekce'),name,h('datalist',{id:'names'},Object.values(lessons).map(l=>h('option',{value:l.name}))));
+  box.append(h('h2',{},'Z fotky'));
+  if(imgCaps){
+    const file=h('input',{type:'file',id:'photo',accept:(imgCaps.mediaTypes||['image/jpeg','image/png']).join(','),hidden:true,onchange:e=>readPhotos(e.target.files)});
+    box.append(file,btn(d.busy?'Čtu fotku…':'Vyfotit nebo vybrat fotku',()=>file.click(),'primary'));
+    box.lastChild.disabled=d.busy;
+  }else box.append(h('p',{className:'note'},'Offline verze fotky sama nečte. Otevři fotku ve Fotkách, přes Živý text zkopíruj slovíčka a vlož je níže. Zkontroluj, že je na každém řádku: anglicky - česky.'));
+  if(d.msg)box.append(h('p',{className:'note',role:'status'},d.msg));
+  const paste=h('textarea',{id:'paste',rows:3,placeholder:'apple - jablko\nto achieve - dosáhnout'});
+  box.append(h('h2',{},'Nebo ručně'),h('p',{className:'muted'},'Jedno slovíčko na řádek: anglicky - česky'),paste,
+    btn('Přidat řádky do seznamu',()=>{const r=parseLines(paste.value);if(r.length){d.rows.push(...r);fillTilde(d.rows);d.msg=''}else d.msg='Napiš řádek ve tvaru „apple - jablko“ (s mezerami kolem pomlčky).';render()}));
+  if(d.rows.length){
+    box.append(h('h2',{},'Ke kontrole ('+d.rows.length+')'),
+      ...d.rows.map((r,i)=>h('div',{className:'pair'},
+        h('input',{id:'en'+i,value:r.en,'aria-label':'anglicky',autocapitalize:'off',oninput:e=>r.en=e.target.value}),
+        h('input',{id:'cz'+i,value:r.cz,'aria-label':'česky',oninput:e=>r.cz=e.target.value}),
+        btn('×',()=>{d.rows.splice(i,1);render()}))),
+      btn('Uložit slovíčka',saveDraft,'primary'));
+    box.lastChild.disabled=d.busy;
+  }
+  return box;
+}
+function saveDraft(){
+  const name=draft.name.trim()||'Lekce '+(Object.keys(lessons).length+1);
+  let id=Object.keys(lessons).find(k=>lessons[k].name===name);
+  const l=id?lessons[id]:{name,created:Date.now(),words:[]};
+  const have=new Set(l.words.map(w=>norm(w.en)+'|'+norm(w.cz)));
+  const add=[];
+  for(const r of draft.rows){const en=r.en.trim(),cz=r.cz.trim(),k=norm(en)+'|'+norm(cz);if(en&&cz&&!have.has(k)){have.add(k);add.push({id:uid(),en,cz,ok:0,bad:0,streak:0})}}
+  if(l.words.length+add.length>MAX){draft.msg='Do jedné lekce se vejde '+MAX+' slov. Zadej jiný název lekce.';render();return}
+  id=id||uid();l.words.push(...add);lessons[id]=l;save(id);
+  draft={name:'',rows:[],msg:'',busy:false};go('home');
+}
+
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const norm=s=>s.toLowerCase().replace(/[’‘]/g,"'").replace(/\([^)]*\)/g,'').replace(/[.!?,]/g,'').replace(/\s+/g,' ').trim();
+function accepts(input,target){const strip=s=>norm(s).replace(/^(to|a|an|the) /,'');const x=strip(input);return !!x&&[target,...target.split(/[,;\/]/)].some(t=>strip(t)===x)}
+function start(items){
+  if(!items.length)return;
+  const picked=shuffle(items).sort((a,b)=>score(b.w)-score(a.w));
+  session={queue:picked.map(x=>({l:x.l,id:x.w.id})),i:0,right:0,total:0,wrong:[],state:null};render();scrollTo(0,0);
+}
+const find=r=>lessons[r.l]&&lessons[r.l].words.find(w=>w.id===r.id);
+function record(r,good){
+  const w=find(r),s=session;s.total++;
+  if(good){s.right++;w.ok++;w.streak++}else{w.bad++;w.streak=0;s.wrong.push(w.en+' – '+w.cz);if(!r.again)s.queue.push({...r,again:true})}
+  save(r.l);
+}
+function next(){session.i++;session.state=null;render()}
+function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=.9;speechSynthesis.speak(u)}catch(e){}}
+function practiceView(){
+  const s=session;while(s.i<s.queue.length&&!find(s.queue[s.i]))s.i++;
+  if(s.i>=s.queue.length)return h('div',{className:'card stack'},h('div',{className:'word'},s.right+' z '+s.total),h('p',{style:'text-align:center'},'správných odpovědí'),
+    s.wrong.length?h('div',{},h('h2',{},'K zopakování'),[...new Set(s.wrong)].map(t=>h('p',{},t))):h('p',{className:'ok'},'Všechno správně.'),
+    btn('Hotovo',()=>go('home'),'primary'));
+  const r=s.queue[s.i],w=find(r),q=dir==='cz'?w.cz:w.en,ans=dir==='cz'?w.en:w.cz,st=s.state;
+  const hear=()=>btn('Přehrát výslovnost',()=>speak(w.en),'small');
+  const box=h('div',{className:'stack'},h('div',{className:'row'},h('span',{className:'grow muted'},'Slovo '+(s.i+1)+' z '+s.queue.length),btn('Ukončit',()=>go('home'),'small')),
+    h('div',{className:'bar'},h('i',{style:'width:'+100*s.i/s.queue.length+'%'})));
+  const card=h('div',{className:'card flash'},h('div',{className:'word'},q),dir==='en'?hear():null);box.append(card);
+  const pool=[...new Set(all().map(x=>dir==='cz'?x.w.en:x.w.cz))].filter(t=>t!==ans);
+  const m=mode==='choice'&&!pool.length?'cards':mode;
+  if(m==='cards'){
+    if(!st)box.append(btn('Ukázat překlad',()=>{s.state={shown:true};render()},'primary'));
+    else{card.append(h('div',{className:'word ok'},ans),dir==='cz'?hear():'');
+      box.append(h('div',{className:'row'},btn('Neumím',()=>{record(r,false);next()},'grow'),btn('Umím',()=>{record(r,true);next()},'grow primary')))}
+  }else if(m==='choice'){
+    if(!r.opts)r.opts=shuffle([ans,...shuffle(pool).slice(0,3)]);
+    for(const o of r.opts){const b=btn(o,()=>{if(s.state)return;const good=o===ans;s.state={pick:o,good};record(r,good);render()},'opt'+(st?(o===ans?' ok':o===st.pick?' no':''):''));box.append(b)}
+  }else{
+    const inp=h('input',{id:'answer',placeholder:'Tvoje odpověď',autocomplete:'off',autocapitalize:'off',spellcheck:false,value:st?st.text:'',readOnly:!!st});
+    inp.setAttribute('autocorrect','off');
+    const check=e=>{e.preventDefault();if(s.state||!inp.value.trim())return;const good=accepts(inp.value,ans);s.state={text:inp.value,good};record(r,good);render()};
+    box.append(h('form',{className:'stack',onsubmit:check},inp,st?null:h('button',{type:'submit',className:'primary'},'Zkontrolovat')));
+    if(!st)box.append(btn('Nevím',()=>{s.state={text:'',good:false};record(r,false);render()}));
+    if(!st)setTimeout(()=>inp.focus(),30);
+  }
+  if(st&&m!=='cards')box.append(h('p',{className:st.good?'ok':'no',role:'status'},st.good?'Správně: '+ans:'Správná odpověď: '+ans),
+    dir==='cz'?hear():'',
+    m==='type'&&!st.good&&st.text?btn('Moje odpověď byla také správně',()=>{const x=find(r);x.bad--;x.ok++;x.streak=1;s.right++;s.wrong.pop();if(!r.again)s.queue.pop();s.state.good=true;save(r.l);render()},'small'):'',
+    btn('Další',next,'primary'));
+  return box;
+}
+function statsView(){
+  const words=all(),ok=words.reduce((n,x)=>n+x.w.ok,0),bad=words.reduce((n,x)=>n+x.w.bad,0);
+  const probs=words.filter(x=>isProblem(x.w)).sort((a,b)=>score(b.w)-score(a.w));
+  return h('div',{className:'stack'},h('h2',{},'Problémová slovíčka'),
+    h('p',{className:'muted'},ok+bad?'Úspěšnost celkem: '+Math.round(100*ok/(ok+bad))+' % z '+(ok+bad)+' odpovědí':'Zatím žádné odpovědi.'),
+    h('p',{className:'muted'},'Slovo tu zůstane, dokud ho třikrát po sobě nezodpovíš správně.'),
+    probs.length?btn('Procvičit je',()=>start(probs),'primary'):h('div',{className:'card'},'Teď tu žádná nejsou.'),
+    probs.map(({w})=>h('div',{className:'card row'},h('div',{className:'grow'},h('strong',{},w.en),h('div',{},w.cz)),h('div',{className:'muted'},h('div',{className:'no'},'chyby: '+w.bad),'správně po sobě: '+w.streak))));
+}
+
+const clean=d=>({name:String(d.name||'Lekce'),created:Number(d.created)||0,words:(Array.isArray(d.words)?d.words:[]).map(w=>({id:String(w.id),en:String(w.en),cz:String(w.cz),ok:+w.ok||0,bad:+w.bad||0,streak:+w.streak||0}))});
+function local(){try{lessons=JSON.parse(localStorage.getItem('slovicka'))||{}}catch(e){}ready=true;status('');render()}
+(async()=>{
+  render();
+  if(!window.claude||!window.claude.use)return local();
+  claude.use('sample').then(async s=>{if(!s)return;sample=s;try{imgCaps=(await s.limits()).images||null}catch(e){}if(view==='add'&&!session)render()});
+  const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+  const me=user&&await user.id();
+  if(!db||!me)return local();
+  col=db.collection('data/users/'+me);
+  const timer=setTimeout(()=>status('Načítání trvá dlouho. Zkontroluj připojení.'),10000);
+  col.onSnapshot(snap=>{
+    clearTimeout(timer);
+    const fresh={};for(const d of snap.docs)fresh[d.id]=clean(d.data());
+    for(const id of new Set([...dirty,...writing])){if(lessons[id])fresh[id]=lessons[id];else delete fresh[id]}
+    const first=!ready;lessons=fresh;ready=true;status('');
+    if(first||(!session&&view!=='add'))render();
+  },()=>{clearTimeout(timer);status('Slovíčka se nepodařilo načíst. Zavři a znovu otevři aplikaci.')});
+})();
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();</script>
+</body></html>
